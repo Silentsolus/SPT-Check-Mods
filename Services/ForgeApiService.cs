@@ -40,7 +40,7 @@ public partial class ForgeApiService(
     // Safe wrapper to read the response body and log it (Debug, truncated).
     private async Task<string> GetJsonResponseStringAsync(HttpResponseMessage response, string url, CancellationToken cancellationToken)
     {
-        var jsonContent = await GetJsonResponseStringAsync(response, url, cancellationToken);
+        var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
         try
         {
             logger.LogDebug("API Response: {Url}: {Body}", url, TruncateForLog(jsonContent));
