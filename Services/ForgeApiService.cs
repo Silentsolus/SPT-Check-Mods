@@ -30,6 +30,28 @@ public partial class ForgeApiService(
 
     private static readonly JsonSerializerOptions _jsonOptions = new() { PropertyNameCaseInsensitive = true };
 
+    // Helper to truncate large response bodies when logging
+    private static string TruncateForLog(string s, int max = 32000)
+    {
+        if (s is null) return string.Empty;
+        return s.Length <= max ? s : s.Substring(0, max) + "... (truncated)";
+    }
+
+    // Safe wrapper to read the response body and log it (Debug, truncated).
+    private async Task<string> GetJsonResponseStringAsync(HttpResponseMessage response, string url, CancellationToken cancellationToken)
+    {
+        var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
+        try
+        {
+            logger.LogDebug("API Response: {Url}: {Body}", url, TruncateForLog(jsonContent));
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Failed to log API response for {Url}", url);
+        }
+        return jsonContent;
+    }
+
     /// <summary>
     /// A regular expression to convert camelCase strings to space-separated words.
     /// </summary>
@@ -155,7 +177,7 @@ public partial class ForgeApiService(
                 return new ApiError($"API returned status {response.StatusCode}", (int)response.StatusCode);
             }
 
-            var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var jsonContent = await GetJsonResponseStringAsync(response, url, cancellationToken);
             var authResponse = JsonSerializer.Deserialize<AuthAbilitiesResponse>(jsonContent, _jsonOptions);
             var hasReadPermission =
                 authResponse is { Success: true, Data: not null } && authResponse.Data.Contains("read");
@@ -212,7 +234,7 @@ public partial class ForgeApiService(
                 return new ApiError($"API returned status {response.StatusCode}", (int)response.StatusCode);
             }
 
-            var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var jsonContent = await GetJsonResponseStringAsync(response, url, cancellationToken);
             var apiResponse = JsonSerializer.Deserialize<SptVersionApiResponse>(jsonContent, _jsonOptions);
 
             var isValid =
@@ -266,7 +288,7 @@ public partial class ForgeApiService(
                 return new ApiError($"API returned status {response.StatusCode}", (int)response.StatusCode);
             }
 
-            var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var jsonContent = await GetJsonResponseStringAsync(response, url, cancellationToken);
             var apiResponse = JsonSerializer.Deserialize<SptVersionApiResponse>(jsonContent, _jsonOptions);
 
             return apiResponse is { Success: true, Data: not null } ? apiResponse.Data : [];
@@ -360,7 +382,7 @@ public partial class ForgeApiService(
                 return new ApiError($"API returned status {response.StatusCode}", (int)response.StatusCode);
             }
 
-            var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var jsonContent = await GetJsonResponseStringAsync(response, url, cancellationToken);
             var jsonDoc = JsonDocument.Parse(jsonContent);
 
             if (
@@ -427,7 +449,7 @@ public partial class ForgeApiService(
                 return new ApiError($"API returned status {response.StatusCode}", (int)response.StatusCode);
             }
 
-            var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var jsonContent = await GetJsonResponseStringAsync(response, url, cancellationToken);
             var apiResponse = JsonSerializer.Deserialize<ModSearchApiResponse>(jsonContent, _jsonOptions);
 
             if (apiResponse is not { Success: true, Data.Count: > 0 })
@@ -507,7 +529,7 @@ public partial class ForgeApiService(
                 return new ApiError($"API returned status {response.StatusCode}", (int)response.StatusCode);
             }
 
-            var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var jsonContent = await GetJsonResponseStringAsync(response, url, cancellationToken);
             var apiResponse = JsonSerializer.Deserialize<ModSearchApiResponse>(jsonContent, _jsonOptions);
 
             return apiResponse is { Success: true, Data: not null } ? apiResponse.Data : [];
@@ -562,7 +584,7 @@ public partial class ForgeApiService(
                 return new ApiError($"API returned status {response.StatusCode}", (int)response.StatusCode);
             }
 
-            var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var jsonContent = await GetJsonResponseStringAsync(response, url, cancellationToken);
             var apiResponse = JsonSerializer.Deserialize<ModUpdatesApiResponse>(jsonContent, _jsonOptions);
 
             if (apiResponse?.Success != true || apiResponse.Data is null)
@@ -620,7 +642,7 @@ public partial class ForgeApiService(
                 return new ApiError($"API returned status {response.StatusCode}", (int)response.StatusCode);
             }
 
-            var jsonContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var jsonContent = await GetJsonResponseStringAsync(response, url, cancellationToken);
             var apiResponse = JsonSerializer.Deserialize<ModDependenciesApiResponse>(jsonContent, _jsonOptions);
 
             if (apiResponse?.Success != true || apiResponse.Data is null)
